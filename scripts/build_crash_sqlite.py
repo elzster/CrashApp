@@ -194,6 +194,10 @@ def build_database(csv_path: Path, output_path: Path) -> None:
             conn.execute(CREATE_CRASH_TABLE_SQL)
             rows = (normalize_row(index, row) for index, row in enumerate(reader, start=1))
             conn.executemany(INSERT_CRASH_SQL, rows)
+            conn.execute("CREATE INDEX IF NOT EXISTS idx_crash_borough_date ON crash(borough, date_time)")
+            conn.execute("CREATE INDEX IF NOT EXISTS idx_crash_on_street_name ON crash(on_street_name)")
+            conn.execute("CREATE INDEX IF NOT EXISTS idx_crash_date_time ON crash(date_time)")
+            conn.execute("ANALYZE")
             conn.commit()
 
             count = conn.execute("SELECT COUNT(*) FROM crash").fetchone()[0]

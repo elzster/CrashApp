@@ -1,118 +1,89 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>CrashApp - Contributing Factors</title>
-    <link rel="stylesheet" href="/static/css/eliestyle.css">
-    <link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.4.1/css/bootstrap.min.css">
-    <style>
-        body { background: #f4f7fb; color: #111827; }
-        .jumbotron { background: #e8eef6; margin-bottom: 0; }
-        .analysis-shell {
-            background: #ffffff;
-            border: 1px solid #d9e2ef;
-            border-radius: 8px;
-            box-shadow: 0 12px 30px rgba(17, 24, 39, 0.08);
-            margin: 30px auto;
-            max-width: 1180px;
-            padding: 24px;
-        }
-        .story-grid {
-            display: grid;
-            grid-template-columns: repeat(3, minmax(160px, 1fr));
-            gap: 14px;
-            margin-bottom: 20px;
-        }
-        .story-stat {
-            background: #f8fafc;
-            border-left: 4px solid #f97316;
-            padding: 14px 16px;
-        }
-        .story-stat strong {
-            display: block;
-            font-size: 1.6rem;
-            line-height: 1.1;
-        }
-        .story-stat span {
-            color: #4b5563;
-            font-size: 0.9rem;
-        }
-        .chart-note {
-            color: #4b5563;
-            font-size: 1rem;
-            line-height: 1.5;
-            margin: 0 auto 20px;
-            max-width: 860px;
-            text-align: center;
-        }
-        .support-table { font-size: 0.95rem; margin-top: 20px; }
-        @media (max-width: 900px) { .story-grid { grid-template-columns: 1fr; } }
-        @media (max-width: 640px) {
-            .main { margin-left: 0; }
-            .analysis-shell { padding: 16px; }
-        }
-    </style>
-</head>
-<body>
-    {% include '_navbar.html' %}
-<main class="main">
-        <section class="jumbotron jumbotron-fluid text-center">
-            <div class="container" style="margin-top: 35px;">
-                <h1 class="display-4">Top Contributing Factors</h1>
-                <p class="lead">A Python-built view of the clearest contributing factors behind crashes in the 2025 dataset.</p>
-            </div>
-        </section>
+{% extends "base.html" %}
 
-        <section class="analysis-shell">
-            <div class="story-grid">
-                <div class="story-stat">
-                    <strong>{{ top_factor.factor if top_factor else "N/A" }}</strong>
-                    <span>Most common named 2025 factor</span>
-                </div>
-                <div class="story-stat">
-                    <strong>{{ "{:,}".format(top_factor.crashes) if top_factor else "0" }}</strong>
-                    <span>2025 crashes tied to the top factor</span>
-                </div>
-                <div class="story-stat">
-                    <strong>{{ "{:,}".format(total_crashes) }}</strong>
-                    <span>2025 factor mentions across this ranking</span>
-                </div>
-            </div>
+{% block title %}Contributing Factors — CrashApp{% endblock %}
 
-            <p class="chart-note">
-                The 2025 data includes placeholder values, so this ranking removes unspecified entries and groups meaningful factor names before charting them.
-            </p>
+{% block head_extra %}
+<script src="https://cdn.plot.ly/plotly-2.35.2.min.js" charset="utf-8"></script>
+{% endblock %}
 
-            {{ factors_chart|safe }}
+{% block content %}
+<section class="page-hero">
+  <div class="hero-inner">
+    <p class="eyebrow">Step 06 &middot; Root Causes</p>
+    <h1>Top Contributing Factors</h1>
+    <p class="hero-lead">
+      Excluding blank and &ldquo;Unspecified&rdquo; placeholders reveals the specific driving behaviors most frequently recorded in 2025 NYC collision reports.
+    </p>
+  </div>
+</section>
 
-            <table class="table table-sm table-striped support-table">
-                <thead>
-                    <tr>
-                        <th>Contributing Factor</th>
-                        <th class="text-right">Crashes</th>
-                        <th class="text-right">Injured</th>
-                        <th class="text-right">Fatalities</th>
-                        <th class="text-right">Total Casualties</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for factor in factors %}
-                    <tr>
-                        <td>{{ factor.factor }}</td>
-                        <td class="text-right">{{ "{:,}".format(factor.crashes) }}</td>
-                        <td class="text-right">{{ "{:,}".format(factor.injured) }}</td>
-                        <td class="text-right">{{ "{:,}".format(factor.killed) }}</td>
-                        <td class="text-right">{{ "{:,}".format(factor.casualties) }}</td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
-        </section>
-    </main>
+<div class="page-shell">
+  <section aria-label="Contributing factor summary">
+    <div class="kpi-grid">
+      <div class="kpi-card">
+        <span class="kpi-label">Leading Named Factor</span>
+        <strong class="kpi-value">{{ top_factor.factor if top_factor else "N/A" }}</strong>
+      </div>
+      <div class="kpi-card kpi-card--accent">
+        <span class="kpi-label">Crashes Linked to Top Factor</span>
+        <strong class="kpi-value">{{ "{:,}".format(top_factor.crashes) if top_factor else "0" }}</strong>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">Top 10 Factor Mentions</span>
+        <strong class="kpi-value">{{ "{:,}".format(total_crashes) }}</strong>
+      </div>
+    </div>
+  </section>
 
-    <script src="https://code.jquery.com/jquery-3.4.1.slim.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/popper.js@1.16.0/dist/umd/popper.min.js"></script>
-    <script src="https://stackpath.bootstrapcdn.com/bootstrap/4.4.1/js/bootstrap.min.js"></script>
-</body>
-</html>
+  <section class="surface-card">
+    <div class="section-header">
+      <h2>2025 Named Contributing Factors</h2>
+    </div>
+    <p class="section-note">
+      Multi-vehicle crashes can list more than one factor; each named factor is counted once per collision record to avoid double-counting within the same incident.
+    </p>
+    <figure class="chart-figure">
+      <div class="chart-frame">{{ factors_chart|safe }}</div>
+      <figcaption>Top 10 named contributing factors across 2025 collision reports.</figcaption>
+    </figure>
+  </section>
+
+  <section class="surface-card">
+    <div class="section-header">
+      <h2>Factor Casualty Table</h2>
+    </div>
+    <div class="table-wrap">
+      <table class="data-table">
+        <caption>2025 crashes, injuries, and fatalities linked to each top contributing factor</caption>
+        <thead>
+          <tr>
+            <th scope="col">Rank</th>
+            <th scope="col">Contributing Factor</th>
+            <th scope="col" class="num">Crashes</th>
+            <th scope="col" class="num">Injured</th>
+            <th scope="col" class="num">Fatalities</th>
+            <th scope="col" class="num">Total Casualties</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for factor in factors %}
+          <tr>
+            <td class="num">{{ loop.index }}</td>
+            <th scope="row">{{ factor.factor }}</th>
+            <td class="num">{{ "{:,}".format(factor.crashes) }}</td>
+            <td class="num">{{ "{:,}".format(factor.injured) }}</td>
+            <td class="num">{{ "{:,}".format(factor.killed) }}</td>
+            <td class="num">{{ "{:,}".format(factor.casualties) }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <nav class="story-nav" aria-label="Analysis progression">
+    <a href="/heatmap/">&larr; Crash Heatmap</a>
+    <a class="story-next" href="/retrieval/">Next: Data &amp; API &rarr;</a>
+  </nav>
+</div>
+{% endblock %}

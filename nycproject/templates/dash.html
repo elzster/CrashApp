@@ -1,297 +1,129 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>CrashApp - NYC Crash Analysis</title>
-    <link rel="stylesheet" href="/static/css/eliestyle.css">
-    <link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.4.1/css/bootstrap.min.css">
-    <style>
-        .landing-hero {
-            background:
-                radial-gradient(circle at 18% 18%, rgba(37, 99, 235, 0.22), transparent 30%),
-                linear-gradient(135deg, #111827 0%, #1f2f46 55%, #334155 100%);
-            color: #f9fafb;
-            min-height: 420px;
-            padding: 7rem 2rem 4.25rem;
-        }
+{% extends "base.html" %}
 
-        .landing-inner {
-            align-items: center;
-            display: grid;
-            gap: 40px;
-            grid-template-columns: minmax(0, 1.15fr) minmax(260px, 0.85fr);
-            margin: 0 auto;
-            max-width: 1180px;
-        }
+{% block title %}CrashApp — 2025 NYC Motor Vehicle Collision Analysis{% endblock %}
 
-        .landing-kicker {
-            color: #93c5fd;
-            font-size: 0.82rem;
-            font-weight: 800;
-            letter-spacing: 0.14em;
-            margin-bottom: 1rem;
-            text-transform: uppercase;
-        }
+{% block head_extra %}
+<script src="https://cdn.plot.ly/plotly-2.35.2.min.js" charset="utf-8"></script>
+{% endblock %}
 
-        .landing-title {
-            font-size: clamp(3rem, 6vw, 5.8rem);
-            font-weight: 300;
-            letter-spacing: 0;
-            line-height: 0.98;
-            margin-bottom: 1.2rem;
-        }
+{% block content %}
+<section class="page-hero page-hero--home">
+  <div class="hero-inner hero-split">
+    <div>
+      <p class="eyebrow">NYC Open Data &middot; 2025 Dataset</p>
+      <h1>CrashApp</h1>
+      <p class="hero-lead">
+        An interactive public-safety analysis of {{ "{:,}".format(summary.total_records) }} New York City motor vehicle collisions reported in 2025—mapping where crashes cluster, how boroughs compare, and which roadways and driving behaviors drive injuries.
+      </p>
+      <div class="hero-actions">
+        <a class="btn-primary" href="/clusters/">Explore Incident Map</a>
+        <a class="btn-secondary" href="/boroughcomp/">Compare Boroughs</a>
+      </div>
+    </div>
 
-        .landing-copy {
-            color: #dbeafe;
-            font-size: 1.12rem;
-            line-height: 1.65;
-            margin-bottom: 1.5rem;
-            max-width: 680px;
-        }
+    <div class="brand-panel">
+      <svg class="brand-emblem" viewBox="0 0 420 360" role="img" aria-labelledby="brand-title">
+        <title id="brand-title">CrashApp emblem</title>
+        <path d="M210 35 370 310H50L210 35Z" fill="none" stroke="#ea580c" stroke-width="26" stroke-linejoin="round"/>
+        <path d="M122 185h176l-21-55c-8-20-27-30-57-30h-46c-17 0-30 7-39 21l-26 44c-5 8 1 20 13 20Z" fill="#ea580c"/>
+        <path d="M145 160h46l-24-31c-5 3-9 8-12 14l-10 17Zm70 0h56l-13-34c-5-10-17-15-36-15h-30l23 49Z" fill="#0f172a"/>
+        <circle cx="150" cy="207" r="20" fill="#0f172a"/>
+        <circle cx="270" cy="207" r="20" fill="#0f172a"/>
+        <circle cx="150" cy="207" r="9" fill="#f8fafc"/>
+        <circle cx="270" cy="207" r="9" fill="#f8fafc"/>
+        <path d="M103 190h214c11 0 20 9 20 20v6c0 11-9 20-20 20H103c-11 0-20-9-20-20v-6c0-11 9-20 20-20Z" fill="#ea580c"/>
+        <path d="M104 213h48m116 0h48" stroke="#f8fafc" stroke-width="12" stroke-linecap="round"/>
+        <text x="210" y="285" fill="#f8fafc" font-family="Plus Jakarta Sans, Arial Black, sans-serif" font-size="66" font-weight="800" text-anchor="middle" letter-spacing="2">CRASH</text>
+        <text x="210" y="319" fill="#93c5fd" font-family="Plus Jakarta Sans, Arial, sans-serif" font-size="22" font-weight="800" text-anchor="middle" letter-spacing="8">APP</text>
+      </svg>
+    </div>
+  </div>
+</section>
 
-        .landing-actions {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 12px;
-        }
+<div class="page-shell">
+  <section aria-label="2025 key metrics">
+    <div class="kpi-grid">
+      <div class="kpi-card">
+        <span class="kpi-label">Borough-Assigned Crashes</span>
+        <strong class="kpi-value">{{ "{:,}".format(totals.crashes) }}</strong>
+        <span class="kpi-sub">{{ "{:,}".format(summary.total_records) }} total records in dataset</span>
+      </div>
+      <div class="kpi-card kpi-card--accent">
+        <span class="kpi-label">People Injured</span>
+        <strong class="kpi-value">{{ "{:,}".format(totals.injured) }}</strong>
+        <span class="kpi-sub">{{ "{:,}".format(summary.all_injured) }} including unassigned rows</span>
+      </div>
+      <div class="kpi-card kpi-card--alert">
+        <span class="kpi-label">Reported Fatalities</span>
+        <strong class="kpi-value">{{ "{:,}".format(totals.killed) }}</strong>
+        <span class="kpi-sub">{{ "{:,}".format(summary.all_killed) }} citywide across all records</span>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">Highest Casualty Borough</span>
+        <strong class="kpi-value">{{ leading_borough.borough if leading_borough else "N/A" }}</strong>
+        <span class="kpi-sub">{{ "{:,}".format(leading_borough.total_casualties) if leading_borough else "0" }} injuries &amp; fatalities</span>
+      </div>
+    </div>
+  </section>
 
-        .action-primary,
-        .action-secondary {
-            border-radius: 6px;
-            font-weight: 800;
-            padding: 0.8rem 1.05rem;
-            text-decoration: none;
-        }
+  <section class="surface-card">
+    <div class="section-header">
+      <h2>2025 Monthly Collision &amp; Injury Pulse</h2>
+      {% if peak_month %}
+      <span class="kpi-sub">Peak volume: {{ peak_month.label }} ({{ "{:,}".format(peak_month.crashes) }} crashes)</span>
+      {% endif %}
+    </div>
+    <p class="section-note">
+      Monthly reported collisions peak in late spring and early autumn while winter months see lower volume. Hover any month to compare total crash reports against people injured.
+    </p>
+    <figure class="chart-figure">
+      <div class="chart-frame">{{ monthly_chart|safe }}</div>
+      <figcaption>All {{ "{:,}".format(summary.total_records) }} collision records reported between {{ summary.min_date }} and {{ summary.max_date }}.</figcaption>
+    </figure>
+    <p class="data-footnote">
+      Coverage note: {{ "{:,}".format(summary.borough_crashes) }} crashes map cleanly to one of NYC's five boroughs and {{ "{:,}".format(summary.mapped_crashes) }} carry valid coordinates inside city bounds. An additional {{ "{:,}".format(summary.unassigned_borough_records) }} records (including {{ summary.unassigned_killed }} fatalities) lack a borough assignment in the source data and are excluded from borough-level charts.
+    </p>
+  </section>
 
-        .action-primary {
-            background: #f97316;
-            color: #111827;
-        }
-
-        .action-primary:hover {
-            background: #fb923c;
-            color: #111827;
-            text-decoration: none;
-        }
-
-        .action-secondary {
-            border: 1px solid rgba(255, 255, 255, 0.2);
-            color: #f9fafb;
-        }
-
-        .action-secondary:hover {
-            background: rgba(255, 255, 255, 0.08);
-            color: #ffffff;
-            text-decoration: none;
-        }
-
-        .brand-mark {
-            background:
-                radial-gradient(circle at 50% 20%, rgba(249, 115, 22, 0.18), transparent 38%),
-                rgba(255, 255, 255, 0.06);
-            border: 1px solid rgba(255, 255, 255, 0.12);
-            border-radius: 8px;
-            box-shadow: 0 24px 60px rgba(0, 0, 0, 0.22);
-            padding: 26px;
-        }
-
-        .brand-emblem {
-            display: block;
-            height: auto;
-            margin: 0 auto;
-            max-width: 340px;
-            width: 100%;
-        }
-
-        .landing-shell {
-            background: #ffffff;
-            border: 1px solid #d9e2ef;
-            border-radius: 8px;
-            box-shadow: 0 12px 30px rgba(17, 24, 39, 0.08);
-            margin: 30px auto;
-            max-width: 1180px;
-            padding: 24px;
-        }
-
-        .story-grid {
-            display: grid;
-            gap: 14px;
-            grid-template-columns: repeat(4, minmax(140px, 1fr));
-            margin-bottom: 24px;
-        }
-
-        .story-stat {
-            background: #f8fafc;
-            border-left: 4px solid #f97316;
-            padding: 14px 16px;
-        }
-
-        .story-stat strong {
-            display: block;
-            font-size: 1.55rem;
-            line-height: 1.1;
-        }
-
-        .story-stat span {
-            color: #4b5563;
-            font-size: 0.9rem;
-        }
-
-        .entry-grid {
-            display: grid;
-            gap: 16px;
-            grid-template-columns: repeat(3, minmax(0, 1fr));
-        }
-
-        .entry-card {
-            background: #f8fafc;
-            border: 1px solid #e5e7eb;
-            border-radius: 8px;
-            color: #111827;
-            display: block;
-            min-height: 150px;
-            padding: 20px;
-            text-decoration: none;
-            transition: transform 160ms ease, box-shadow 160ms ease, border-color 160ms ease;
-        }
-
-        .entry-card:hover {
-            border-color: #bfdbfe;
-            box-shadow: 0 12px 24px rgba(37, 99, 235, 0.12);
-            color: #111827;
-            text-decoration: none;
-            transform: translateY(-2px);
-        }
-
-        .entry-card strong {
-            display: block;
-            font-size: 1.15rem;
-            margin-bottom: 0.55rem;
-        }
-
-        .entry-card span {
-            color: #4b5563;
-            line-height: 1.5;
-        }
-
-        @media (max-width: 960px) {
-            .landing-inner,
-            .entry-grid {
-                grid-template-columns: 1fr;
-            }
-
-            .brand-mark {
-                max-width: 420px;
-            }
-
-            .story-grid {
-                grid-template-columns: repeat(2, minmax(140px, 1fr));
-            }
-        }
-
-        @media (max-width: 640px) {
-            .landing-hero {
-                padding: 3.4rem 1rem 2.4rem;
-            }
-
-            .landing-title {
-                font-size: clamp(2.8rem, 18vw, 4.2rem);
-            }
-
-            .landing-copy {
-                font-size: 1rem;
-            }
-
-            .landing-actions a {
-                text-align: center;
-                width: 100%;
-            }
-
-            .brand-mark {
-                padding: 18px;
-            }
-
-            .story-grid {
-                grid-template-columns: 1fr;
-            }
-        }
-    </style>
-</head>
-<body>
-    {% include '_navbar.html' %}
-<main class="main">
-        <section class="landing-hero">
-            <div class="landing-inner">
-                <div>
-                    <div class="landing-kicker">NYC crash analysis / 2025 dataset</div>
-                    <h1 class="landing-title">CrashApp</h1>
-                    <p class="landing-copy">
-                        A focused 2025 data story exploring where crashes happened, which boroughs were most affected, and what patterns surfaced across roadways, heatmaps, and contributing factors.
-                    </p>
-                    <div class="landing-actions">
-                        <a class="action-primary" href="/clusters/">Explore the analysis</a>
-                        <a class="action-secondary" href="/boroughcomp/">Compare boroughs</a>
-                    </div>
-                </div>
-                <div class="brand-mark">
-                    <svg class="brand-emblem" viewBox="0 0 420 360" role="img" aria-labelledby="brand-title">
-                        <title id="brand-title">CrashApp logo</title>
-                        <path d="M210 35 370 310H50L210 35Z" fill="none" stroke="#f97316" stroke-width="28" stroke-linejoin="round"/>
-                        <path d="M122 185h176l-21-55c-8-20-27-30-57-30h-46c-17 0-30 7-39 21l-26 44c-5 8 1 20 13 20Z" fill="#f97316"/>
-                        <path d="M145 160h46l-24-31c-5 3-9 8-12 14l-10 17Zm70 0h56l-13-34c-5-10-17-15-36-15h-30l23 49Z" fill="#111827"/>
-                        <circle cx="150" cy="207" r="20" fill="#111827"/>
-                        <circle cx="270" cy="207" r="20" fill="#111827"/>
-                        <circle cx="150" cy="207" r="9" fill="#f8fafc"/>
-                        <circle cx="270" cy="207" r="9" fill="#f8fafc"/>
-                        <path d="M103 190h214c11 0 20 9 20 20v6c0 11-9 20-20 20H103c-11 0-20-9-20-20v-6c0-11 9-20 20-20Z" fill="#f97316"/>
-                        <path d="M104 213h48m116 0h48" stroke="#f8fafc" stroke-width="12" stroke-linecap="round"/>
-                        <text x="210" y="285" fill="#f8fafc" font-family="Impact, Arial Black, sans-serif" font-size="70" text-anchor="middle" letter-spacing="2">CRASH</text>
-                        <text x="210" y="319" fill="#93c5fd" font-family="Arial, sans-serif" font-size="24" font-weight="800" text-anchor="middle" letter-spacing="8">APP</text>
-                    </svg>
-                </div>
-            </div>
-        </section>
-
-        <section class="landing-shell">
-            <div class="story-grid">
-                <div class="story-stat">
-                    <strong>{{ "{:,}".format(totals.crashes) }}</strong>
-                    <span>2025 total crashes</span>
-                </div>
-                <div class="story-stat">
-                    <strong>{{ "{:,}".format(totals.injured) }}</strong>
-                    <span>People injured in 2025</span>
-                </div>
-                <div class="story-stat">
-                    <strong>{{ "{:,}".format(totals.killed) }}</strong>
-                    <span>2025 fatalities</span>
-                </div>
-                <div class="story-stat">
-                    <strong>{{ leading_borough.borough if leading_borough else "N/A" }}</strong>
-                    <span>Highest 2025 casualty borough</span>
-                </div>
-            </div>
-
-            <div class="entry-grid">
-                <a class="entry-card" href="/clusters/">
-                    <strong>Incident Clusters</strong>
-                    <span>Start with the 2025 citywide map and zoom into crash concentration by location.</span>
-                </a>
-                <a class="entry-card" href="/boroughcomp/">
-                    <strong>Borough Comparison</strong>
-                    <span>Compare 2025 crashes, injuries, fatalities, and road-user impact across boroughs.</span>
-                </a>
-                <a class="entry-card" href="/top10/">
-                    <strong>Roadway Hotspots</strong>
-                    <span>Rank the 2025 roads with the highest crash frequency and review casualty context.</span>
-                </a>
-            </div>
-        </section>
-    </main>
-
-    <script src="https://code.jquery.com/jquery-3.4.1.slim.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/popper.js@1.16.0/dist/umd/popper.min.js"></script>
-    <script src="https://stackpath.bootstrapcdn.com/bootstrap/4.4.1/js/bootstrap.min.js"></script>
-</body>
-</html>
+  <section class="surface-card">
+    <div class="section-header">
+      <h2>Follow the Analysis</h2>
+    </div>
+    <p class="section-note">
+      Step through the 2025 collision story from citywide spatial clusters down to borough outcomes, top roadways, density heatmaps, and primary contributing factors.
+    </p>
+    <div class="story-cards">
+      <a class="story-card" href="/clusters/">
+        <span class="story-card-step">01 &middot; Spatial Map</span>
+        <h3>Incident Clusters</h3>
+        <p>Zoom into {{ "{:,}".format(summary.mapped_crashes) }} geolocated crashes and filter by month or borough.</p>
+      </a>
+      <a class="story-card" href="/boroughcomp/">
+        <span class="story-card-step">02 &middot; Comparison</span>
+        <h3>Borough Breakdown</h3>
+        <p>Compare crash volume, injuries, fatalities, and affected road users across all five boroughs.</p>
+      </a>
+      <a class="story-card" href="/sunburst/">
+        <span class="story-card-step">03 &middot; Hierarchy</span>
+        <h3>Outcome Sunburst</h3>
+        <p>Drill into borough casualties by severity and road-user group (motorists, pedestrians, cyclists).</p>
+      </a>
+      <a class="story-card" href="/top10/">
+        <span class="story-card-step">04 &middot; Corridors</span>
+        <h3>Top 10 Roadways</h3>
+        <p>Rank NYC's highest-frequency highways and avenues with injury and fatality counts.</p>
+      </a>
+      <a class="story-card" href="/heatmap/">
+        <span class="story-card-step">05 &middot; Density</span>
+        <h3>Crash Heatmap</h3>
+        <p>Visualize corridor intensity over dark, light, street, or satellite basemaps with live filters.</p>
+      </a>
+      <a class="story-card" href="/contrib/">
+        <span class="story-card-step">06 &middot; Root Causes</span>
+        <h3>Contributing Factors</h3>
+        <p>See the top named driving behaviors linked to collisions after removing unspecified placeholders.</p>
+      </a>
+    </div>
+  </section>
+</div>
+{% endblock %}

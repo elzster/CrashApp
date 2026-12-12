@@ -1,154 +1,93 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>CrashApp - Borough Safety Overview</title>
-    <link rel="stylesheet" href="/static/css/eliestyle.css">
-    <link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.4.1/css/bootstrap.min.css">
-    <style>
-        body {
-            background: #f4f7fb;
-            color: #111827;
-        }
+{% extends "base.html" %}
 
-        .jumbotron {
-            background: #e8eef6;
-            margin-bottom: 0;
-        }
+{% block title %}Outcome Breakdown — CrashApp{% endblock %}
 
-        .sunburst-shell {
-            background: #ffffff;
-            border: 1px solid #d9e2ef;
-            border-radius: 8px;
-            box-shadow: 0 12px 30px rgba(17, 24, 39, 0.08);
-            margin: 30px auto;
-            max-width: 1180px;
-            padding: 24px;
-        }
+{% block head_extra %}
+<script src="https://cdn.plot.ly/plotly-2.35.2.min.js" charset="utf-8"></script>
+{% endblock %}
 
-        .story-grid {
-            display: grid;
-            grid-template-columns: repeat(4, minmax(140px, 1fr));
-            gap: 14px;
-            margin-bottom: 20px;
-        }
+{% block content %}
+<section class="page-hero">
+  <div class="hero-inner">
+    <p class="eyebrow">Step 03 &middot; Outcome Hierarchy</p>
+    <h1>Borough Outcome Sunburst</h1>
+    <p class="hero-lead">
+      Click any borough ring to zoom in and explore how 2025 casualties split between injuries and fatalities, and across motorists, pedestrians, and cyclists.
+    </p>
+  </div>
+</section>
 
-        .story-stat {
-            border-left: 4px solid #2563eb;
-            background: #f8fafc;
-            padding: 14px 16px;
-        }
+<div class="page-shell">
+  <section aria-label="Citywide outcome metrics">
+    <div class="kpi-grid">
+      <div class="kpi-card">
+        <span class="kpi-label">Borough-Assigned Crashes</span>
+        <strong class="kpi-value">{{ "{:,}".format(totals.crashes) }}</strong>
+      </div>
+      <div class="kpi-card kpi-card--accent">
+        <span class="kpi-label">People Injured</span>
+        <strong class="kpi-value">{{ "{:,}".format(totals.injured) }}</strong>
+      </div>
+      <div class="kpi-card kpi-card--alert">
+        <span class="kpi-label">Fatalities</span>
+        <strong class="kpi-value">{{ "{:,}".format(totals.killed) }}</strong>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">Total Casualties</span>
+        <strong class="kpi-value">{{ "{:,}".format(totals.casualties) }}</strong>
+      </div>
+    </div>
+  </section>
 
-        .story-stat strong {
-            display: block;
-            font-size: 1.6rem;
-            line-height: 1.1;
-        }
+  <section class="surface-card">
+    <div class="section-header">
+      <h2>Interactive Casualty Hierarchy</h2>
+    </div>
+    <p class="section-note">
+      Select any borough wedge to zoom in—especially useful for inspecting smaller fatality segments and road-user splits—then click the center ring to zoom back out.
+    </p>
+    <figure class="chart-figure">
+      <div class="chart-frame">{{ sunburst_chart|safe }}</div>
+      <figcaption>Inner ring: borough &middot; Middle ring: injured vs. fatalities &middot; Outer ring: motorist, pedestrian, and cyclist counts.</figcaption>
+    </figure>
+  </section>
 
-        .story-stat span {
-            color: #4b5563;
-            font-size: 0.9rem;
-        }
+  <section class="surface-card">
+    <div class="section-header">
+      <h2>Road-User Detail Table</h2>
+    </div>
+    <div class="table-wrap">
+      <table class="data-table">
+        <caption>2025 casualties broken down by road user and borough</caption>
+        <thead>
+          <tr>
+            <th scope="col">Borough</th>
+            <th scope="col" class="num">Motorists</th>
+            <th scope="col" class="num">Pedestrians</th>
+            <th scope="col" class="num">Cyclists</th>
+            <th scope="col" class="num">Fatalities</th>
+            <th scope="col" class="num">Total Casualties</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for item in stats %}
+          <tr>
+            <th scope="row">{{ item.borough }}</th>
+            <td class="num">{{ "{:,}".format(item.motorist_injured + item.motorist_killed) }}</td>
+            <td class="num">{{ "{:,}".format(item.pedestrian_injured + item.pedestrian_killed) }}</td>
+            <td class="num">{{ "{:,}".format(item.cyclist_injured + item.cyclist_killed) }}</td>
+            <td class="num">{{ "{:,}".format(item.killed) }}</td>
+            <td class="num">{{ "{:,}".format(item.total_casualties) }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
 
-        .chart-note {
-            color: #4b5563;
-            font-size: 1rem;
-            line-height: 1.5;
-            margin: 0 auto 20px;
-            max-width: 860px;
-            text-align: center;
-        }
-
-        .borough-table {
-            font-size: 0.95rem;
-            margin-top: 20px;
-        }
-
-        @media (max-width: 900px) {
-            .story-grid {
-                grid-template-columns: repeat(2, minmax(140px, 1fr));
-            }
-        }
-
-        @media (max-width: 640px) {
-            .main {
-                margin-left: 0;
-            }
-
-            .story-grid {
-                grid-template-columns: 1fr;
-            }
-
-            .sunburst-shell {
-                padding: 16px;
-            }
-        }
-    </style>
-</head>
-<body>
-    {% include '_navbar.html' %}
-<main class="main">
-        <section class="jumbotron jumbotron-fluid text-center">
-            <div class="container" style="margin-top: 35px;">
-                <h1 class="display-4">Statistics Overview by Borough</h1>
-                <p class="lead">A Python-built sunburst showing how 2025 NYC crash injuries and fatalities break down by borough and road user.</p>
-            </div>
-        </section>
-
-        <section class="sunburst-shell">
-            <div class="story-grid">
-                <div class="story-stat">
-                    <strong>{{ "{:,}".format(totals.crashes) }}</strong>
-                    <span>2025 total crashes</span>
-                </div>
-                <div class="story-stat">
-                    <strong>{{ "{:,}".format(totals.injured) }}</strong>
-                    <span>People injured in 2025</span>
-                </div>
-                <div class="story-stat">
-                    <strong>{{ "{:,}".format(totals.killed) }}</strong>
-                    <span>2025 fatalities</span>
-                </div>
-                <div class="story-stat">
-                    <strong>{{ leading_borough.borough if leading_borough else "N/A" }}</strong>
-                    <span>Highest 2025 casualty borough</span>
-                </div>
-            </div>
-
-            <p class="chart-note">
-                The center splits 2025 reported casualties by borough. Each borough then separates injuries from fatalities, and the outer ring shows whether cyclists, motorists, or pedestrians were affected.
-            </p>
-
-            {{ sunburst_chart|safe }}
-
-            <table class="table table-sm table-striped borough-table">
-                <thead>
-                    <tr>
-                        <th>Borough</th>
-                        <th class="text-right">Crashes</th>
-                        <th class="text-right">Injured</th>
-                        <th class="text-right">Fatalities</th>
-                        <th class="text-right">Total Casualties</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for item in stats %}
-                    <tr>
-                        <td>{{ item.borough }}</td>
-                        <td class="text-right">{{ "{:,}".format(item.crashes) }}</td>
-                        <td class="text-right">{{ "{:,}".format(item.injured) }}</td>
-                        <td class="text-right">{{ "{:,}".format(item.killed) }}</td>
-                        <td class="text-right">{{ "{:,}".format(item.total_casualties) }}</td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
-        </section>
-    </main>
-
-    <script src="https://code.jquery.com/jquery-3.4.1.slim.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/popper.js@1.16.0/dist/umd/popper.min.js"></script>
-    <script src="https://stackpath.bootstrapcdn.com/bootstrap/4.4.1/js/bootstrap.min.js"></script>
-</body>
-</html>
+  <nav class="story-nav" aria-label="Analysis progression">
+    <a href="/boroughcomp/">&larr; Borough Comparison</a>
+    <a class="story-next" href="/top10/">Next: Top 10 Roadways &rarr;</a>
+  </nav>
+</div>
+{% endblock %}

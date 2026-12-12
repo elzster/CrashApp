@@ -1,77 +1,215 @@
-// #############################################################
-// ############## Leaflet - Marker Cluster Group ###############
-// #############################################################
+(function () {
+  const BOROUGH_VIEWS = {
+    "": { center: [40.7128, -73.96], zoom: 11 },
+    Bronx: { center: [40.8448, -73.8648], zoom: 12 },
+    Brooklyn: { center: [40.6602, -73.95], zoom: 12 },
+    Manhattan: { center: [40.7731, -73.9712], zoom: 12 },
+    Queens: { center: [40.7282, -73.82], zoom: 12 },
+    "Staten Island": { center: [40.5795, -74.1502], zoom: 12 },
+  };
 
-var myMap = L.map("map", {
-    center: [40.7, -73.95],
-    zoom: 10
-});
+  const lightTiles = L.layerGroup([
+    L.tileLayer(
+      "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}",
+      {
+        attribution: "Tiles &copy; Esri &mdash; Esri, DeLorme, NAVTEQ",
+        maxZoom: 16,
+      }
+    ),
+    L.tileLayer(
+      "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}",
+      { maxZoom: 16 }
+    ),
+  ]);
 
-// Create the tile layer that will be the background of our map
-L.tileLayer("https://api.mapbox.com/styles/v1/mapbox/light-v9/tiles/256/{z}/{x}/{y}?access_token={accessToken}", {
-    attribution: "Map data &copy; <a href=\"http://openstreetmap.org\">OpenStreetMap</a> contributors, <a href=\"http://creativecommons.org/licenses/by-sa/2.0/\">CC-BY-SA</a>, Imagery © <a href=\"http://mapbox.com\">Mapbox</a>",
-    maxZoom: 18,
-    id: "mapbox.streets",
-    accessToken: API_KEY
-}).addTo(myMap);
+  const darkTiles = L.layerGroup([
+    L.tileLayer(
+      "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}",
+      {
+        attribution: "Tiles &copy; Esri &mdash; Esri, DeLorme, NAVTEQ",
+        maxZoom: 16,
+      }
+    ),
+    L.tileLayer(
+      "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}",
+      { maxZoom: 16 }
+    ),
+  ]);
 
-var clusterPrecision = window.innerWidth < 768 ? 2 : 3;
-var markers = L.markerClusterGroup();
+  const streetTiles = L.tileLayer(
+    "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}",
+    {
+      attribution: "Tiles &copy; Esri &mdash; Source: Esri, HERE, Garmin, USGS, Intermap, INCREMENT P",
+      maxZoom: 19,
+    }
+  );
 
-myMap.addLayer(markers);
+  const osmTiles = L.tileLayer(
+    "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+    {
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+      maxZoom: 19,
+    }
+  );
 
-function selectedClusterUrl() {
-    var monthSelect = document.getElementById("clusterMonth");
-    var params = new URLSearchParams({ decimals: clusterPrecision });
+  const myMap = L.map("map", {
+    center: BOROUGH_VIEWS[""].center,
+    zoom: BOROUGH_VIEWS[""].zoom,
+    layers: [streetTiles],
+  });
 
+  L.control.layers({
+    "Streets (Esri)": streetTiles,
+    "Light Gray": lightTiles,
+    "Dark Gray": darkTiles,
+    "OpenStreetMap": osmTiles,
+  }).addTo(myMap);
+
+  const clusterPrecision = window.innerWidth < 768 ? 2 : 3;
+  const markers = L.markerClusterGroup({
+    chunkedLoading: true,
+    showCoverageOnHover: false,
+  });
+  myMap.addLayer(markers);
+
+  const monthSelect = document.getElementById("clusterMonth");
+  const boroughSelect = document.getElementById("clusterBorough");
+  const summaryEl = document.getElementById("clusterSummary");
+  let activeController = null;
+
+  function formatList(value, fallback) {
+    if (!value) {
+      return fallback;
+    }
+    const cleaned = value
+      .split(",")
+      .map(function (item) {
+        return item.trim();
+      })
+      .filter(Boolean);
+    return cleaned.length ? cleaned.join(", ") : fallback;
+  }
+
+  function buildPopupElement(props) {
+    const wrapper = document.createElement("div");
+
+    const title = document.createElement("h4");
+    title.className = "popup-title";
+    title.textContent = props.borough || "NYC";
+    wrapper.appendChild(title);
+
+    const list = document.createElement("dl");
+    list.className = "popup-dl";
+
+    const rows = [
+      ["Crashes", (props.crash_count || 0).toLocaleString()],
+      ["Injured", (props.number_of_persons_injured || 0).toLocaleString()],
+      ["Fatalities", (props.number_of_persons_killed || 0).toLocaleString()],
+      ["Sample Road", props.on_street_name || "Not listed"],
+      ["Factors", formatList(props.contributing_factors, "Unspecified")],
+      ["Vehicles", formatList(props.vehicle_types, "Not listed")],
+    ];
+
+    rows.forEach(function (entry) {
+      const dt = document.createElement("dt");
+      dt.textContent = entry[0];
+      const dd = document.createElement("dd");
+      dd.textContent = entry[1];
+      list.appendChild(dt);
+      list.appendChild(dd);
+    });
+
+    wrapper.appendChild(list);
+    return wrapper;
+  }
+
+  function updateSummary(message) {
+    if (summaryEl) {
+      summaryEl.textContent = message;
+    }
+  }
+
+  function selectedClusterUrl() {
+    const params = new URLSearchParams({ decimals: String(clusterPrecision) });
     if (monthSelect && monthSelect.value) {
-        params.set("month", monthSelect.value);
+      params.set("month", monthSelect.value);
     }
-
+    if (boroughSelect && boroughSelect.value) {
+      params.set("borough", boroughSelect.value);
+    }
     return "/map-crashes/?" + params.toString();
-}
+  }
 
-function updateClusterSummary(message) {
-    var summary = document.getElementById("clusterSummary");
+  function focusSelectedBorough() {
+    const selected = boroughSelect ? boroughSelect.value : "";
+    const view = BOROUGH_VIEWS[selected] || BOROUGH_VIEWS[""];
+    myMap.setView(view.center, view.zoom, { animate: true });
+  }
 
-    if (summary) {
-        summary.textContent = message;
+  function loadClusters(shouldPan) {
+    if (activeController) {
+      activeController.abort();
     }
-}
-
-function loadClusters() {
-    updateClusterSummary("Loading data");
+    activeController = new AbortController();
+    updateSummary("Loading crashes…");
     markers.clearLayers();
 
-    return d3.json(selectedClusterUrl()).then(function(response) {
-        var crashTotal = 0;
-        for(var i = 0; i < response.features.length; i++) {
-            var location = response.features[i];
+    if (shouldPan) {
+      focusSelectedBorough();
+    }
 
-            if (location && location.geometry && location.properties.borough) {
-                crashTotal += location.properties.crash_count || 0;
-                markers.addLayer(L.marker([location.geometry.coordinates[1], location.geometry.coordinates[0]])
-                
-                    .bindPopup("Borough: " + location.properties.borough + "<hr>" + 
-                    "Crash Count: " + location.properties.crash_count + "<hr>" +
-                    "People Injured: " + location.properties.number_of_persons_injured + "<hr>" +
-                    "Fatalities: " + location.properties.number_of_persons_killed + "<hr>" +
-                    "Sample Road: " + location.properties.on_street_name + "<hr>" +
-                    "Contributing Factors: " + location.properties.contributing_factors + "<hr>" +
-                    "Vehicle Type: " + location.properties.vehicle_types));
-            }
+    fetch(selectedClusterUrl(), { signal: activeController.signal })
+      .then(function (res) {
+        if (!res.ok) {
+          throw new Error("Failed to load cluster data");
         }
+        return res.json();
+      })
+      .then(function (response) {
+        const layerBatch = [];
+        let crashTotal = 0;
 
-        updateClusterSummary(crashTotal.toLocaleString() + " crashes");
-    }).catch(function() {
-        updateClusterSummary("Data unavailable");
+        (response.features || []).forEach(function (feature) {
+          if (!feature || !feature.geometry || !feature.properties || !feature.properties.borough) {
+            return;
+          }
+          crashTotal += feature.properties.crash_count || 0;
+          const coords = feature.geometry.coordinates;
+          const marker = L.marker([coords[1], coords[0]]);
+          marker.bindPopup(
+            function () {
+              return buildPopupElement(feature.properties);
+            },
+            {
+              maxWidth: window.innerWidth < 640 ? 210 : 260,
+              autoPanPaddingTopLeft: L.point(52, 24),
+              autoPanPaddingBottomRight: L.point(24, 24),
+            }
+          );
+          layerBatch.push(marker);
+        });
+
+        markers.addLayers(layerBatch);
+        updateSummary(crashTotal.toLocaleString() + " crashes");
+      })
+      .catch(function (err) {
+        if (err && err.name === "AbortError") {
+          return;
+        }
+        updateSummary("Data unavailable");
+      });
+  }
+
+  if (monthSelect) {
+    monthSelect.addEventListener("change", function () {
+      loadClusters(false);
     });
-}
+  }
+  if (boroughSelect) {
+    boroughSelect.addEventListener("change", function () {
+      loadClusters(true);
+    });
+  }
 
-loadClusters();
-
-var clusterMonth = document.getElementById("clusterMonth");
-
-if (clusterMonth) {
-    clusterMonth.addEventListener("change", loadClusters);
-}
+  loadClusters(false);
+})();

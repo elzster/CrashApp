@@ -1,42 +1,50 @@
 # CrashApp
 
-CrashApp is a Flask dashboard for exploring NYC motor vehicle collision data. It uses a bundled SQLite dataset for the year 2025 and presents the analysis through interactive maps, borough comparisons, ranked roadway charts, contributing-factor charts, and Python-built Plotly visualizations.
+CrashApp is a Flask public-safety dashboard for exploring **2025 New York City motor vehicle collision data**. Powered by a bundled SQLite dataset (`85,546` records from NYC Open Data), it guides readers through spatial incident clusters, borough comparisons, road-user outcomes, top crash corridors, density heatmaps, and primary contributing factors.
+
+**Live Deployment:** https://crashapp-1.onrender.com/
 
 ## Data Source
 
-The original crash records come from NYC Open Data:
+Collision records come from NYC Open Data:
 [Motor Vehicle Collisions - Crashes](https://data.cityofnewyork.us/Public-Safety/Motor-Vehicle-Collisions-Crashes/h9gi-nx95)
 
-The app runs locally from the bundled database:
+The app serves read-only analytics from the bundled SQLite database:
 
 ```text
 nycproject/db/nyc.sqlite
 ```
 
-## Features
+## Highlights
 
-- Modern Flask app with SQLite-backed routes
-- Python-generated Plotly charts for borough, roadway, contributing-factor, and sunburst views
-- Leaflet maps for incident clusters and crash heatmaps
-- Responsive dark navigation with a shared top navigation bar
-- Smoke tests for key HTML and JSON routes
+- **Fast, cached Flask backend:** SQLAlchemy queries with in-memory caching (`lru_cache`), normalized borough lookups (including Staten Island), safe API pagination, and `/healthz` health monitoring.
+- **Interactive Plotly charts:** Monthly 2025 collision trends, dual-axis borough comparisons, road-user stacked bars, interactive outcome sunburst, ranked roadways, and contributing factors.
+- **Zero-API-key Leaflet 1.9 maps:** Watermark-free Esri (Dark Gray, Light Gray, Streets, Satellite) and OpenStreetMap basemaps with borough + month filtering, dynamic 2025 Top 10 roadway pins, and XSS-safe DOM popups.
+- **Accessible, responsive UI:** Shared semantic layout (`base.html`), native Popover responsive navigation with `aria-current="page"`, skip links, semantic tables, and clean story progression across pages.
 
 ## Main Pages
 
-- `/dash/` - Landing page and project overview
-- `/clusters/` - 2025 incident cluster map with month filtering
-- `/boroughcomp/` - Borough comparison charts
-- `/sunburst/` - Borough outcome sunburst
-- `/top10/` - Top crash-frequency roads
-- `/heatmap/` - 2025 crash density heatmap with month and scope filtering
-- `/contrib/` - Top contributing factors
-- `/retrieval/` - Data retrieval notes and API examples
-- `/team/` - Project team page
+- `/dash/` (`/`) — Overview, 2025 KPI summary, monthly pulse chart, and guided tour
+- `/clusters/` — Interactive 2025 incident cluster map with borough and month filtering
+- `/boroughcomp/` — Borough crashes, injuries, fatalities, and road-user breakdown
+- `/sunburst/` — Interactive borough & road-user outcome hierarchy
+- `/top10/` — Top 10 crash-frequency NYC roadways
+- `/heatmap/` — Density heatmap with scope (`Top 10` / `All`), borough, and month filters
+- `/contrib/` — Top named contributing factors
+- `/scope/` — Project scope and research questions
+- `/retrieval/` — Data normalization pipeline and live JSON/GeoJSON API reference
+- `/team/` — Analyst team page
 
 ## Local Setup
 
 1. Clone the repository.
-2. Create and activate a virtual environment.
+2. Create and activate a virtual environment:
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+```
+
 3. Install dependencies:
 
 ```bash
@@ -49,71 +57,55 @@ pip install -r requirements.txt
 flask --app nycproject.app run
 ```
 
-On Windows, you can also run:
+On Windows, you can also run `run_win.bat`.
 
-```bat
-run_win.bat
-```
-
-5. Open the dashboard:
-
-```text
-http://127.0.0.1:5000/dash/
-```
+5. Open `http://127.0.0.1:5000/dash/`.
 
 ## Render Deployment
 
-This repository includes a `render.yaml` Blueprint for deploying CrashApp as a Render Python web service.
+This repository includes a `render.yaml` Blueprint for deploying CrashApp on Render:
 
-Recommended Render settings:
+- **Build Command:** `pip install --upgrade pip && pip install -r requirements.txt`
+- **Start Command:** `gunicorn nycproject.app:app --bind 0.0.0.0:$PORT --workers 1 --threads 4 --timeout 120`
+- **Health Check Path:** `/healthz`
+- **Python Version:** `3.12.13`
 
-- Build Command: `pip install --upgrade pip && pip install -r requirements.txt`
-- Start Command: `gunicorn nycproject.app:app --bind 0.0.0.0:$PORT`
-- Python Version: `3.12.13`
-
-The app uses the bundled SQLite database at `nycproject/db/nyc.sqlite`, so no hosted database is required for the current read-only dashboard. If Mapbox tiles need a production token, add `MAPKEY` as an environment variable in Render.
+No hosted database or Mapbox API key is required—maps use free Esri and OpenStreetMap basemaps, and analytics run directly from the bundled SQLite file.
 
 ## Updating the Data
 
-CrashApp uses a normalized SQLite table named `crash`. NYC Open Data CSV exports have a wider raw schema, so rebuild the app-ready SQLite database with:
+Rebuild the normalized SQLite table from a raw NYC Open Data CSV export:
 
 ```bash
 python scripts/build_crash_sqlite.py "path/to/Motor_Vehicle_Collisions_-_Crashes.csv" --output nycproject/db/nyc_2025.sqlite
 ```
 
-Review the printed row counts and borough counts. When the new database looks correct, replace `nycproject/db/nyc.sqlite` with the generated file.
-
-If the CSV has blank borough values, infer missing boroughs from latitude/longitude with:
+Backfill blank borough values from valid coordinates using NYC neighborhood polygons:
 
 ```bash
 python scripts/infer_missing_boroughs.py --db nycproject/db/nyc_2025.sqlite
 ```
 
-The map pages use database-backed JSON endpoints:
+Review the printed counts, then replace `nycproject/db/nyc.sqlite` with the generated database.
 
-- `/map-crashes/` returns grouped GeoJSON points for marker clusters.
-- `/heatmap-points/` returns lightweight `[latitude, longitude]` pairs for heatmaps.
+## JSON & GeoJSON Endpoints
+
+- `/healthz` — Service health check
+- `/map-crashes/?decimals=3&month=2025-01&borough=Brooklyn` — Grouped GeoJSON points for cluster maps
+- `/heatmap-points/?scope=top10&month=2025-01&borough=Queens` — Lightweight `[lat, lon]` pairs for heatmaps
+- `/top-roads-markers/` — Real 2025 top 10 crash corridors with median coordinates and casualty stats
+- `/datafile1/?limit=500&offset=0` — Paginated 2025 crash records (max `limit=5000`)
+- `/borough/<borough>/?limit=500&offset=0` — Paginated borough records
+- `/summary/<borough>/`, `/events/<borough>/`, `/topten/`, `/factors/`, `/totals_boroughs/` — Summary statistics
 
 ## Tests
 
-Run the smoke tests with:
+Run the test suite with:
 
 ```bash
-python -m unittest discover -s tests
+python -m unittest discover -s tests -v
 ```
-
-## Maintenance Notes
-
-This project was originally built in 2019 and has since been updated with 2025 crash data and a modern Flask, Flask-SQLAlchemy, SQLAlchemy, pandas, NumPy, and Plotly stack. The current UI refresh keeps the original data story while replacing much of the older hardcoded JavaScript charting with Python-generated visualizations.
 
 ## Tech Stack
 
-- Python
-- Flask
-- Flask-SQLAlchemy
-- SQLite
-- pandas
-- Plotly
-- Leaflet
-- D3
-- Bootstrap
+Python, Flask, Flask-SQLAlchemy, SQLAlchemy, SQLite, Plotly, Leaflet 1.9, Vanilla CSS & JavaScript

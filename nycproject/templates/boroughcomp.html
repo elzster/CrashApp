@@ -1,135 +1,109 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>CrashApp - Borough Comparison</title>
-    <link rel="stylesheet" href="/static/css/eliestyle.css">
-    <link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.4.1/css/bootstrap.min.css">
-    <style>
-        body { background: #f4f7fb; color: #111827; }
-        .jumbotron { background: #e8eef6; margin-bottom: 0; }
-        .analysis-shell {
-            background: #ffffff;
-            border: 1px solid #d9e2ef;
-            border-radius: 8px;
-            box-shadow: 0 12px 30px rgba(17, 24, 39, 0.08);
-            margin: 30px auto;
-            max-width: 1180px;
-            padding: 24px;
-        }
-        .story-grid {
-            display: grid;
-            grid-template-columns: repeat(4, minmax(140px, 1fr));
-            gap: 14px;
-            margin-bottom: 20px;
-        }
-        .story-stat {
-            background: #f8fafc;
-            border-left: 4px solid #2563eb;
-            padding: 14px 16px;
-        }
-        .story-stat strong {
-            display: block;
-            font-size: 1.6rem;
-            line-height: 1.1;
-        }
-        .story-stat span {
-            color: #4b5563;
-            font-size: 0.9rem;
-        }
-        .chart-note {
-            color: #4b5563;
-            font-size: 1rem;
-            line-height: 1.5;
-            margin: 0 auto 20px;
-            max-width: 880px;
-            text-align: center;
-        }
-        .chart-divider {
-            border-top: 1px solid #e5e7eb;
-            margin: 28px 0;
-        }
-        .support-table { font-size: 0.95rem; margin-top: 20px; }
-        @media (max-width: 900px) { .story-grid { grid-template-columns: repeat(2, minmax(140px, 1fr)); } }
-        @media (max-width: 640px) {
-            .main { margin-left: 0; }
-            .story-grid { grid-template-columns: 1fr; }
-            .analysis-shell { padding: 16px; }
-        }
-    </style>
-</head>
-<body>
-    {% include '_navbar.html' %}
-<main class="main">
-        <section class="jumbotron jumbotron-fluid text-center">
-            <div class="container" style="margin-top: 35px;">
-                <h1 class="display-4">Borough Comparisons of Injuries vs Fatalities</h1>
-                <p class="lead">A Python-built comparison of 2025 crashes, injuries, fatalities, and who was affected across NYC boroughs.</p>
-            </div>
-        </section>
+{% extends "base.html" %}
 
-        <section class="analysis-shell">
-            <div class="story-grid">
-                <div class="story-stat">
-                    <strong>{{ "{:,}".format(totals.crashes) }}</strong>
-                    <span>2025 total crashes</span>
-                </div>
-                <div class="story-stat">
-                    <strong>{{ "{:,}".format(totals.injured) }}</strong>
-                    <span>People injured in 2025</span>
-                </div>
-                <div class="story-stat">
-                    <strong>{{ "{:,}".format(totals.killed) }}</strong>
-                    <span>2025 fatalities</span>
-                </div>
-                <div class="story-stat">
-                    <strong>{{ leading_borough.borough if leading_borough else "N/A" }}</strong>
-                    <span>Highest 2025 casualty borough</span>
-                </div>
-            </div>
+{% block title %}Borough Comparison — CrashApp{% endblock %}
 
-            <p class="chart-note">
-                This view compares 2025 crash volume and crash outcomes side by side. Fatalities use a second axis so they remain visible beside the much larger crash and injury totals.
-            </p>
+{% block head_extra %}
+<script src="https://cdn.plot.ly/plotly-2.35.2.min.js" charset="utf-8"></script>
+{% endblock %}
 
-            {{ borough_chart|safe }}
+{% block content %}
+<section class="page-hero">
+  <div class="hero-inner">
+    <p class="eyebrow">Step 02 &middot; Borough Comparison</p>
+    <h1>Injuries &amp; Fatalities Across Boroughs</h1>
+    <p class="hero-lead">
+      Comparing 2025 collision volume, injury totals, fatal outcomes, and who was hurt—motorists, pedestrians, and cyclists—across all five New York City boroughs.
+    </p>
+  </div>
+</section>
 
-            <div class="chart-divider"></div>
+<div class="page-shell">
+  <section aria-label="Borough summary metrics">
+    <div class="kpi-grid">
+      <div class="kpi-card">
+        <span class="kpi-label">Borough-Assigned Crashes</span>
+        <strong class="kpi-value">{{ "{:,}".format(totals.crashes) }}</strong>
+      </div>
+      <div class="kpi-card kpi-card--accent">
+        <span class="kpi-label">People Injured</span>
+        <strong class="kpi-value">{{ "{:,}".format(totals.injured) }}</strong>
+      </div>
+      <div class="kpi-card kpi-card--alert">
+        <span class="kpi-label">Fatalities</span>
+        <strong class="kpi-value">{{ "{:,}".format(totals.killed) }}</strong>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">Highest Casualty Borough</span>
+        <strong class="kpi-value">{{ leading_borough.borough if leading_borough else "N/A" }}</strong>
+      </div>
+    </div>
+  </section>
 
-            <p class="chart-note">
-                The second chart keeps the focus on people affected, splitting casualties into cyclists, motorists, and pedestrians for each borough.
-            </p>
+  <section class="surface-card">
+    <div class="section-header">
+      <h2>Crashes, Injuries, and Fatalities by Borough</h2>
+    </div>
+    <p class="section-note">
+      Crash reports and injuries share the left axis, while fatalities are plotted on the right axis so fatal patterns stay readable beside the larger volume bars.
+    </p>
+    <figure class="chart-figure">
+      <div class="chart-frame">{{ borough_chart|safe }}</div>
+      <figcaption>2025 NYC collisions grouped by borough, ordered by total reported casualties.</figcaption>
+    </figure>
+  </section>
 
-            {{ road_user_chart|safe }}
+  <section class="surface-card">
+    <div class="section-header">
+      <h2>Who Was Affected in Each Borough</h2>
+    </div>
+    <p class="section-note">
+      Breaking casualties into motorists, pedestrians, and cyclists highlights how Manhattan carries a proportionally larger share of pedestrian and cyclist harm than outer-borough highway corridors.
+    </p>
+    <figure class="chart-figure">
+      <div class="chart-frame">{{ road_user_chart|safe }}</div>
+      <figcaption>Combined 2025 injuries and fatalities by road-user category across each borough.</figcaption>
+    </figure>
+  </section>
 
-            <table class="table table-sm table-striped support-table">
-                <thead>
-                    <tr>
-                        <th>Borough</th>
-                        <th class="text-right">Crashes</th>
-                        <th class="text-right">Injured</th>
-                        <th class="text-right">Fatalities</th>
-                        <th class="text-right">Total Casualties</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for item in stats %}
-                    <tr>
-                        <td>{{ item.borough }}</td>
-                        <td class="text-right">{{ "{:,}".format(item.crashes) }}</td>
-                        <td class="text-right">{{ "{:,}".format(item.injured) }}</td>
-                        <td class="text-right">{{ "{:,}".format(item.killed) }}</td>
-                        <td class="text-right">{{ "{:,}".format(item.total_casualties) }}</td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
-        </section>
-    </main>
+  <section class="surface-card">
+    <div class="section-header">
+      <h2>Borough Breakdown Table</h2>
+    </div>
+    <div class="table-wrap">
+      <table class="data-table">
+        <caption>2025 reported crashes, injuries, fatalities, and casualties per 100 crashes by borough</caption>
+        <thead>
+          <tr>
+            <th scope="col">Borough</th>
+            <th scope="col" class="num">Crashes</th>
+            <th scope="col" class="num">Injured</th>
+            <th scope="col" class="num">Fatalities</th>
+            <th scope="col" class="num">Total Casualties</th>
+            <th scope="col" class="num">Injuries / 100 Crashes</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for item in stats %}
+          <tr>
+            <th scope="row">{{ item.borough }}</th>
+            <td class="num">{{ "{:,}".format(item.crashes) }}</td>
+            <td class="num">{{ "{:,}".format(item.injured) }}</td>
+            <td class="num">{{ "{:,}".format(item.killed) }}</td>
+            <td class="num">{{ "{:,}".format(item.total_casualties) }}</td>
+            <td class="num">{{ "%.1f"|format(item.injury_rate) }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <p class="data-footnote">
+      Excludes {{ "{:,}".format(summary.unassigned_borough_records) }} records without an assigned borough in the 2025 NYC Open Data export ({{ "{:,}".format(summary.unassigned_injured) }} injured, {{ summary.unassigned_killed }} fatalities).
+    </p>
+  </section>
 
-    <script src="https://code.jquery.com/jquery-3.4.1.slim.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/popper.js@1.16.0/dist/umd/popper.min.js"></script>
-    <script src="https://stackpath.bootstrapcdn.com/bootstrap/4.4.1/js/bootstrap.min.js"></script>
-</body>
-</html>
+  <nav class="story-nav" aria-label="Analysis progression">
+    <a href="/clusters/">&larr; Incident Clusters</a>
+    <a class="story-next" href="/sunburst/">Next: Outcome Sunburst &rarr;</a>
+  </nav>
+</div>
+{% endblock %}
